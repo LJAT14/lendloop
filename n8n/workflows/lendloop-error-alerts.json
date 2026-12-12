@@ -1,0 +1,95 @@
+{
+  "id": "LLerrorAlert0001",
+  "name": "LendLoop: error alerts",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6ae53a9a-304e-459b-b095-543f15b214d2",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Only workflow/execution metadata goes in the alert: no loan payloads.\nconst e = $input.first().json;\nconst wf = e.workflow || {};\nconst ex = e.execution || {};\nconst err = ex.error || {};\nconst lines = [\n  'A LendLoop automation failed.',\n  '',\n  'Workflow:  ' + (wf.name || 'unknown') + ' (' + (wf.id || '?') + ')',\n  'Execution: ' + (ex.id || 'n/a'),\n  'Node:      ' + (ex.lastNodeExecuted || err.node?.name || 'unknown'),\n  'Error:     ' + String(err.message || 'unknown error').slice(0, 300),\n  '',\n  ex.url ? 'Open the execution: ' + ex.url : 'Open n8n to inspect the execution.',\n];\nreturn [{ json: {\n  to: $env.LENDLOOP_ADMIN_EMAIL,\n  subject: '[LendLoop] Automation failed: ' + (wf.name || 'unknown workflow'),\n  text: lines.join('\\n'),\n} }];"
+      },
+      "id": "bac82699-bfa4-4643-9519-87a4b8b36471",
+      "name": "Build alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.LENDLOOP_FROM_EMAIL }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5a9b119d-9d73-4d40-91a9-014d3af2baea",
+      "name": "Email admin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Build alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert": {
+      "main": [
+        [
+          {
+            "node": "Email admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

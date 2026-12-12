@@ -1,0 +1,13 @@
+[
+  {
+    "id": "lendloopSmtp0001",
+    "name": "LendLoop SMTP",
+    "type": "smtp",
+    "data": {
+      "host": "mailpit",
+      "port": 1025,
+      "secure": false,
+      "disableStartTls": true
+    }
+  }
+]

@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets: never commit these
+.env
+.env.local
+.env*.local
+n8n/.env
+
+# Local Convex backend data (anonymous dev deployment)
+.convex/

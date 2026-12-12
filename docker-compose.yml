@@ -1,0 +1,93 @@
+# Self-hosted n8n for LendLoop, plus Mailpit as a local SMTP inbox for testing.
+#   cp n8n/.env.example n8n/.env   # then fill in the values
+#   docker compose up -d
+#   n8n:     http://localhost:5678
+#   Mailpit: http://localhost:8025 (every email n8n sends lands here)
+
+services:
+  n8n:
+    # Pin a specific version in production (see PRODUCTION.md).
+    image: docker.n8n.io/n8nio/n8n:${N8N_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # local only; expose through a TLS tunnel or proxy
+    env_file:
+      - ./n8n/.env # secrets live here, never in the workflow JSON
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      # The Code nodes use require('crypto') for HMAC and read secrets via $env.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Data minimisation: keep failed runs for debugging, not successful ones
+      # (they contain recipient emails), and prune after 14 days.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_SECURE_COOKIE: "false" # plain http on localhost only; remove behind TLS
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/import/workflows:ro
+      - ./n8n/dev-credentials:/import/credentials:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025" # web inbox
+      - "127.0.0.1:1025:1025" # SMTP
+
+  # Optional: self-hosted Convex (open source), for running without a Convex
+  # cloud account. Started only with:  docker compose --profile convex up -d
+  # Based on get-convex/convex-backend self-hosted/docker/docker-compose.yml.
+  convex-backend:
+    profiles: ["convex"]
+    image: ghcr.io/convex/convex-backend:${CONVEX_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    ports:
+      - "127.0.0.1:3210:3210" # client API  (NEXT_PUBLIC_CONVEX_URL)
+      - "127.0.0.1:3211:3211" # HTTP actions (the .convex.site equivalent)
+    volumes:
+      - convex_data:/convex/data
+    environment:
+      CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
+      CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
+      DISABLE_BEACON: "true"
+      DOCUMENT_RETENTION_DELAY: "172800"
+      RUST_LOG: info
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 5s
+      start_period: 10s
+
+  convex-dashboard:
+    profiles: ["convex"]
+    image: ghcr.io/convex/convex-dashboard:${CONVEX_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    ports:
+      - "127.0.0.1:6791:6791" # http://localhost:6791, sign in with the admin key
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: http://127.0.0.1:3210
+    depends_on:
+      convex-backend:
+        condition: service_healthy
+
+volumes:
+  n8n_data:
+  convex_data:

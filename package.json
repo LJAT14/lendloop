@@ -1,0 +1,34 @@
+{
+  "name": "lendloop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "dev:convex": "convex dev",
+    "convex:up": "docker compose --profile convex up -d",
+    "convex:admin-key": "docker compose exec convex-backend ./generate_admin_key.sh",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types \"tests/*.test.ts\"",
+    "gen:secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
+    "n8n:import": "docker compose exec n8n n8n import:workflow --separate --input=/import/workflows",
+    "n8n:import-dev-smtp": "docker compose exec n8n n8n import:credentials --input=/import/credentials/mailpit-smtp.json"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.14.0",
+    "convex": "^1.51.2",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}
